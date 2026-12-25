@@ -274,6 +274,7 @@ function Show-Status {
     }
     $wd = Get-WatchdogProcess
     if ($wd) { Write-Host "[*] Watchdog: RUNNING (PID $($wd.Id))" } else { Write-Host '[*] Watchdog: stopped' }
+    if (Test-ProxyAutoStart) { Write-Host '[*] Auto-start: enabled at Windows logon' } else { Write-Host '[*] Auto-start: not configured' }
 }
 
 $cmd = 'status'

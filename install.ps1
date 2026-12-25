@@ -4,8 +4,8 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 } catch { }
 
-$BootstrapInstallerVersion = 'pc-1.0.0'
-$InstallerVersion = 'pc-1.0.0'
+$BootstrapInstallerVersion = 'pc-1.0.1'
+$InstallerVersion = 'pc-1.0.1'
 $OpenCodeCliVersion = '1.19.5'
 $EngineVersion = 'v1.5.2'
 $Repo = 'kill55547/OpenCode-unlimited-bytawan-pc'
@@ -14,6 +14,7 @@ $SourceRef = 'main'
 $SourceBaseUrl = ''
 $NoStart = $false
 $NoPath = $false
+$NoAutoStart = $false
 
 for ($argIndex = 0; $argIndex -lt $args.Count; $argIndex++) {
     $arg = [string]$args[$argIndex]
@@ -52,12 +53,16 @@ for ($argIndex = 0; $argIndex -lt $args.Count; $argIndex++) {
         $NoPath = $true
         continue
     }
+    if ($lower -eq '-noautostart' -or $lower -eq '--no-auto-start') {
+        $NoAutoStart = $true
+        continue
+    }
     if ($lower -eq '-h' -or $lower -eq '--help' -or $lower -eq '-help') {
-        Write-Host 'Usage: install.ps1 [-SourceRef main] [-SourceBaseUrl URL] [-NoStart] [-NoPath]'
+        Write-Host 'Usage: install.ps1 [-SourceRef main] [-SourceBaseUrl URL] [-NoStart] [-NoPath] [-NoAutoStart]'
         exit 0
     }
     Write-Host "[-] Unknown option: $arg" -ForegroundColor Red
-    Write-Host 'Usage: install.ps1 [-SourceRef main] [-SourceBaseUrl URL] [-NoStart] [-NoPath]' -ForegroundColor Red
+    Write-Host 'Usage: install.ps1 [-SourceRef main] [-SourceBaseUrl URL] [-NoStart] [-NoPath] [-NoAutoStart]' -ForegroundColor Red
     exit 1
 }
 
@@ -272,6 +277,7 @@ try {
         'binary.ps1',
         'backup.ps1',
         'launcher.ps1',
+        'autostart.ps1',
         'doctor.ps1',
         'update.ps1',
         'uninstall.ps1',
@@ -462,6 +468,19 @@ try {
     Write-CmdWrapper -Path (Join-Path $script:BinDir 'opencode.cmd') -ScriptName 'launcher.ps1'
     Write-CmdWrapper -Path (Join-Path $script:BinDir 'opencode-proxy.cmd') -ScriptName 'proxy.ps1'
     Write-CmdWrapper -Path (Join-Path $script:BinDir 'openrouter-bridge.cmd') -ScriptName 'bridge.ps1'
+    $autoStartInstalled = $false
+    if (-not $NoAutoStart) {
+        try {
+            $autoStartInstalled = Install-ProxyAutoStart
+            if (-not $autoStartInstalled) {
+                Write-Host '[!] Could not verify the proxy auto-start shortcut.' -ForegroundColor Yellow
+            }
+        } catch {
+            Write-Host "[!] Could not create proxy auto-start shortcut: $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    } else {
+        try { Remove-ProxyAutoStart } catch { }
+    }
     if (-not $NoPath) {
         Add-UserPathEntry -Directory $script:BinDir
     }
@@ -516,6 +535,13 @@ try {
     Write-Host "    Config     : $($script:OpenCodeConfig)"
     Write-Host "    Proxy      : $($script:ProxyConfig)"
     Write-Host "    Bridge     : $($script:BridgeConfig)"
+    if ($NoAutoStart) {
+        Write-Host '    Auto-start : skipped (-NoAutoStart)'
+    } elseif ($autoStartInstalled) {
+        Write-Host "    Auto-start : enabled at logon ($($script:AutoStartShortcut))"
+    } else {
+        Write-Host '    Auto-start : not enabled; desktop/opencode.exe needs opencode-proxy start'
+    }
     if ($NoPath) {
         Write-Host "    PATH       : skipped (-NoPath); add $($script:BinDir) manually"
     } else {
@@ -526,6 +552,7 @@ try {
     }
     Write-Host ''
     Write-Host 'Open a NEW terminal, then run: opencode        (menu / Mode 1 + Mode 2)'
+    Write-Host 'Desktop app (opencode.exe) works too: config + proxy auto-start are ready.'
     Write-Host 'Other commands: opencode doctor | opencode backup | opencode update'
     $exitCode = 0
 } catch {

@@ -288,6 +288,28 @@ function Invoke-Doctor {
         }
     }
 
+    if (Test-Path -LiteralPath $script:AutoStartScript) {
+        Write-Check 'OK' "Auto-start script present: autostart.ps1"
+        if (Test-ProxyAutoStart) {
+            Write-Check 'OK' "Proxy auto-start shortcut: $($script:AutoStartShortcut)"
+        } else {
+            Write-Check 'WARN' 'Proxy auto-start shortcut missing or invalid (desktop/opencode.exe may fail until proxy starts)'
+            if ($script:FixMode) {
+                try {
+                    if (Install-ProxyAutoStart) {
+                        Write-Check 'FIX' 'Proxy auto-start shortcut installed'
+                    } else {
+                        Write-Check 'FAIL' 'Proxy auto-start shortcut could not be verified'
+                    }
+                } catch {
+                    Write-Check 'FAIL' "Proxy auto-start shortcut failed: $($_.Exception.Message)"
+                }
+            }
+        }
+    } else {
+        Write-Check 'FAIL' 'Auto-start script missing: autostart.ps1 (rerun the installer)'
+    }
+
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $onPath = $false
     if ($userPath) {

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 
 $script:AppName = 'tawan opencode unlimited'
 $script:Repo = 'kill55547/OpenCode-unlimited-bytawan-pc'
-$script:InstallerVersion = 'pc-1.0.0'
+$script:InstallerVersion = 'pc-1.0.1'
 $script:OpenCodeCliVersion = '1.19.5'
 $script:EngineVersion = 'v1.5.2'
 
@@ -38,6 +38,9 @@ $script:WatchdogPidFile = Join-Path $script:ProxyDir 'watchdog.pid'
 $script:BridgePidFile = Join-Path $script:BridgeStateDir 'bridge.pid'
 $script:OpenCodeConfig = Join-Path $script:ConfigDir 'opencode.jsonc'
 $script:OpenCodeDb = Join-Path $script:DataDir 'opencode.db'
+$script:AutoStartDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
+$script:AutoStartScript = Join-Path $script:BinDir 'autostart.ps1'
+$script:AutoStartShortcut = Join-Path $script:AutoStartDir 'tawan-unlimited-proxy.lnk'
 
 $script:ProxyUrl = 'http://127.0.0.1:8080'
 $script:BridgeUrl = 'http://127.0.0.1:8085'
@@ -566,5 +569,64 @@ function Get-JsonFile {
         return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json)
     } catch {
         return $null
+    }
+}
+
+function Get-AutoStartPowerShell {
+    $candidate = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (Test-Path -LiteralPath $candidate) { return $candidate }
+    return 'powershell.exe'
+}
+
+function Install-ProxyAutoStart {
+    if (-not (Test-Path -LiteralPath $script:AutoStartScript)) {
+        throw "Auto-start script not found: $($script:AutoStartScript)"
+    }
+    if (-not (Test-Path -LiteralPath $script:AutoStartDir)) {
+        [void](New-Item -ItemType Directory -Force -Path $script:AutoStartDir)
+    }
+    $shell = $null
+    $shortcut = $null
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($script:AutoStartShortcut)
+        $shortcut.TargetPath = Get-AutoStartPowerShell
+        $shortcut.Arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $script:AutoStartScript + '"'
+        $shortcut.WorkingDirectory = $script:BinDir
+        $shortcut.WindowStyle = 7
+        $shortcut.Description = 'tawan opencode unlimited - start services at logon'
+        $shortcut.Save()
+    } finally {
+        if ($shortcut) { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
+        if ($shell) { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+    }
+    return (Test-Path -LiteralPath $script:AutoStartShortcut)
+}
+
+function Test-ProxyAutoStart {
+    if (-not (Test-Path -LiteralPath $script:AutoStartShortcut)) { return $false }
+    $shell = $null
+    $shortcut = $null
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($script:AutoStartShortcut)
+        $target = [string]$shortcut.TargetPath
+        $arguments = [string]$shortcut.Arguments
+        if (-not $target -or -not $arguments) { return $false }
+        $targetOk = ($target -match '(?i)(^|\\)powershell\.exe$')
+        $scriptNeedle = [regex]::Escape($script:AutoStartScript)
+        $argsOk = ($arguments -match $scriptNeedle)
+        return ($targetOk -and $argsOk)
+    } catch {
+        return $false
+    } finally {
+        if ($shortcut) { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) }
+        if ($shell) { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+    }
+}
+
+function Remove-ProxyAutoStart {
+    if (Test-Path -LiteralPath $script:AutoStartShortcut) {
+        Remove-Item -LiteralPath $script:AutoStartShortcut -Force -ErrorAction SilentlyContinue
     }
 }

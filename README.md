@@ -5,6 +5,7 @@
 - **โหมด 1 — Unlimited Proxy**: ใช้โมเดลฟรีผ่านพร็อกซี่ในเครื่องที่ `127.0.0.1:8080` พร้อม WebUI ที่ `127.0.0.1:8081`
 - **โหมด 2 — Dual Gateway**: เพิ่ม OpenRouter Bridge ที่ `127.0.0.1:8085` ใช้ API key ของคุณเองคู่กับโมเดลฟรี
 - โมเดลเริ่มต้น: `tawan-unlimited/deepseek-v4.1-flash-free`
+- ใช้ได้ทั้ง CLI และแอป OpenCode Desktop / `opencode.exe` โดย proxy เริ่มเองตอน login
 - รองรับ Windows x64 และ ARM64, ไม่ต้องใช้สิทธิ์ Administrator
 
 ## ความต้องการของระบบ
@@ -50,8 +51,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 3. แพตช์ OpenCode CLI สำหรับชื่อโมเดล GLM ที่รองรับ
 4. สร้าง/รวมค่า config เดิม (รักษา key ที่ผู้ใช้เพิ่มเอง และ normalize ค่ากำหนดหลักของชุดนี้) พร้อมสำรอง config/ฐานข้อมูลเดิมไว้ที่ `%USERPROFILE%\.tawan-unlimited\backups\preinstall-*`
 5. เพิ่ม `%USERPROFILE%\.tawan-unlimited\bin` เข้า User PATH
-6. สตาร์ท Unlimited Proxy และ watchdog (ถ้าไม่ระบุ `-NoStart`)
-7. เขียน `state\install.json` และ `state\manifest.sha256`
+6. สร้าง shortcut เริ่ม proxy (และ bridge ถ้ามี API key) อัตโนมัติตอน Windows login ที่ `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\tawan-unlimited-proxy.lnk`
+7. สตาร์ท Unlimited Proxy และ watchdog (ถ้าไม่ระบุ `-NoStart`)
+8. เขียน `state\install.json` และ `state\manifest.sha256`
 
 ### ตัวเลือกของ installer
 
@@ -61,8 +63,19 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 | `-SourceBaseUrl URL` | ใช้ base URL กำหนดเองแทน raw GitHub เช่น `https://raw.githubusercontent.com/user/repo/main` |
 | `-NoStart` | ไม่สตาร์ทบริการหลังติดตั้ง |
 | `-NoPath` | ไม่แก้ User PATH |
+| `-NoAutoStart` | ไม่สร้าง startup shortcut (proxy จะไม่เริ่มเองตอน login) |
 
 หลังติดตั้งให้เปิด **terminal ใหม่** เพื่อให้คำสั่ง `opencode` ใช้งานได้
+
+## ใช้กับ OpenCode Desktop / แอป `opencode.exe`
+
+ไม่ต้องเปิด terminal หรือรัน `opencode` ทิ้งไว้ก่อน — เปิดแอป OpenCode ได้เลย:
+
+- ตัวติดตั้งสร้าง config ที่ `%USERPROFILE%\.config\opencode\opencode.jsonc` ซึ่งแอป OpenCode Desktop ใช้ร่วมกับ CLI
+- shortcut `tawan-unlimited-proxy.lnk` ใน Startup จะสตาร์ท Unlimited Proxy, watchdog และ OpenRouter Bridge (ถ้ามีคีย์) แบบซ่อนหน้าต่างทุกครั้งที่ login
+- หลังติดตั้งครั้งแรก installer จะสตาร์ท proxy ให้ทันที ถ้าเพิ่ง login ใหม่แล้วเปิดแอปเร็วมาก ให้รอไม่กี่วินาที หรือเช็กด้วย `opencode-proxy status`
+- ถ้า proxy ไม่ทำงาน ให้รัน `opencode-proxy start` หรือ `opencode doctor --fix` (จะสร้าง startup shortcut กลับมาให้ ถ้าไฟล์ `autostart.ps1` ยังอยู่)
+- ถ้าไม่ต้องการให้เริ่มเองตอน login ให้ใช้ตัวเลือก `-NoAutoStart` ตอนติดตั้ง หรือลบ shortcut ข้างต้น
 
 ## เริ่มใช้งาน
 
@@ -191,6 +204,8 @@ openrouter-bridge logs -f
 | Bridge script | `%USERPROFILE%\.local\share\openrouter-bridge\bridge.py` |
 | Bridge log / PID | `%USERPROFILE%\.local\state\openrouter-bridge\` |
 | OpenCode data / DB | `%USERPROFILE%\.local\share\opencode\` |
+| Auto-start script | `%USERPROFILE%\.tawan-unlimited\bin\autostart.ps1` |
+| Startup shortcut | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\tawan-unlimited-proxy.lnk` |
 
 พอร์ตเริ่มต้น (ผูกกับ `127.0.0.1` เท่านั้น):
 
@@ -221,6 +236,7 @@ openrouter-bridge logs 40
 ```
 
 - **`opencode` ไม่พบ**: เปิด terminal ใหม่หลังติดตั้ง หรือรัน `opencode repair` (จะเพิ่ม PATH ให้) หรือเช็ก `%USERPROFILE%\.tawan-unlimited\bin` ด้วยมือ
+- **OpenCode Desktop / `opencode.exe` ใช้โมเดลไม่ได้**: เช็ก `opencode-proxy status` และ `http://127.0.0.1:8080/healthz`; ถ้า proxy หยุดให้รัน `opencode-proxy start` และซ่อม auto-start ด้วย `opencode doctor --fix`
 - **พอร์ตชน**: ตรวจว่ามีโปรแกรมอื่นใช้ `8080`, `8081`, `8085` หรือไม่
 - **โหมด 2 ไม่สตาร์ท**: ต้องมี Python 3 ใน PATH และมี OpenRouter API key; ติดตั้ง Python จาก python.org แล้วเปิด terminal ใหม่
 - **`tar.exe` ไม่พบ**: ต้องเป็น Windows 10 1803+ หรือ Windows 11
@@ -240,7 +256,7 @@ opencode uninstall --yes
 opencode uninstall --purge
 ```
 
-- ค่าเริ่มต้น: ลบเฉพาะโปรแกรม สคริปต์ wrappers, PATH entry, runtime state และ bridge script — เก็บ `opencode.jsonc`, proxy/bridge config, ข้อมูล OpenCode และ backups ไว้
+- ค่าเริ่มต้น: ลบเฉพาะโปรแกรม สคริปต์ wrappers, PATH entry, startup shortcut, runtime state และ bridge script — เก็บ `opencode.jsonc`, proxy/bridge config, ข้อมูล OpenCode และ backups ไว้
 - `--purge`: ลบโฟลเดอร์ `~/.config/opencode`, `~/.local/share/opencode`, `~/.opencode-proxy`, `~/.config/openrouter-bridge`, `~/.local/share/openrouter-bridge`, `~/.local/state/openrouter-bridge` และ backup ทั้งหมด (จะถามยืนยันด้วยการพิมพ์ `PURGE`)
 - ต้องปิด OpenCode CLI ก่อนถอนการติดตั้ง
 
@@ -264,6 +280,7 @@ opencode uninstall --purge
     ├── db_tools.py          # SQLite backup/restore/repair/prune
     ├── backup.ps1           # backup/restore/prune + db wrapper
     ├── launcher.ps1         # เมนู / mode routing / update nudge
+    ├── autostart.ps1        # เริ่ม proxy/bridge แบบซ่อนหน้าต่างตอน login
     ├── doctor.ps1           # ตรวจและซ่อมระบบ
     ├── update.ps1           # ตรวจ/อัปเดต/rollback
     └── uninstall.ps1        # ถอนการติดตั้ง

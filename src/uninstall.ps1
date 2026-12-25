@@ -71,6 +71,7 @@ if (-not $script:AssumeYes) {
 }
 
 Write-Host '[*] Stopping services...'
+try { Remove-ProxyAutoStart } catch { }
 foreach ($entry in @(
     @('proxy.ps1', @('stop')),
     @('bridge.ps1', @('stop'))
