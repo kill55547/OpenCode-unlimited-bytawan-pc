@@ -13,6 +13,7 @@ $script:OpenCodeModelLimits = [ordered]@{
     'iceman-free' = @{ context = 262144; output = 131072 }
     'muse-ember-1.1-free' = @{ context = 1048576; output = 270000 }
 }
+$script:OpenCodeReasoningEfforts = @('minimal', 'low', 'medium', 'high', 'xhigh', 'max')
 
 function Get-DefaultProxyConfig {
     return [ordered]@{
@@ -25,7 +26,7 @@ function Get-DefaultProxyConfig {
             enabled = $true
             proxy_fallback = $true
             pool_size = 8
-            stack = 'dual'
+            stack = 'ipv6'
             source_ipv6 = ''
         }
         proxies = @('direct')
@@ -109,6 +110,13 @@ function Get-DefaultOpenCodeConfig {
     foreach ($name in $script:OpenCodeModelLimits.Keys) {
         $limit = $script:OpenCodeModelLimits[$name]
         $tawanModels[$name] = [ordered]@{
+            reasoning = $true
+            reasoning_options = @(
+                [ordered]@{
+                    type = 'effort'
+                    values = @($script:OpenCodeReasoningEfforts)
+                }
+            )
             limit = [ordered]@{
                 context = [int]$limit['context']
                 output = [int]$limit['output']
@@ -210,7 +218,7 @@ function Update-ProxyConfig {
     $warp['enabled'] = $true
     $warp['proxy_fallback'] = $true
     $warp['pool_size'] = 8
-    $warp['stack'] = 'dual'
+    $warp['stack'] = 'ipv6'
     if (-not $warp.Contains('source_ipv6')) { $warp['source_ipv6'] = '' }
 
     $performance = $final['performance']
@@ -328,6 +336,13 @@ function Update-OpenCodeConfig {
             $tawanModels[$name] = [ordered]@{}
         }
         $limit = $script:OpenCodeModelLimits[$name]
+        $tawanModels[$name]['reasoning'] = $true
+        $tawanModels[$name]['reasoning_options'] = @(
+            [ordered]@{
+                type = 'effort'
+                values = @($script:OpenCodeReasoningEfforts)
+            }
+        )
         $tawanModels[$name]['limit'] = [ordered]@{
             context = [int]$limit['context']
             output = [int]$limit['output']

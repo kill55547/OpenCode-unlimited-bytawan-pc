@@ -181,6 +181,7 @@ openrouter-bridge logs -f
 - Base URL: `http://127.0.0.1:8080/v1`
 - API key ภายในเครื่อง: `local-test-key`
 - Alias: `deepseek-1214` → `deepseek-v4.1-flash-free`
+- Reasoning variants: `Default`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (ส่งเป็น `reasoning_effort`; ไม่ระบุจะใช้ค่าเริ่มต้น `high`)
 - ค่า compaction เริ่มต้น: `auto: true`, `prune: true`, `buffer: 4000`, `keep.tokens: 2000`
 - `subq-savant-1.4-free` ถูกถอดออกจาก config โดยเจตนา
 

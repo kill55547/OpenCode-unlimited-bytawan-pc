@@ -10,7 +10,7 @@
     "enabled": true,
     "proxy_fallback": true,
     "pool_size": 8,
-    "stack": "dual",
+    "stack": "ipv6",
     "source_ipv6": ""
   },
   "proxies": [
